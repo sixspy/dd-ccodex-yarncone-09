@@ -10,25 +10,50 @@ from backend.db import row_to_dict, session
 
 _sessions: dict[str, dict[str, Any]] = {}
 
+READONLY_USER = "yarn-ro"
+READONLY_PASS = "yarn-ro"
+
 
 def ensure_seed_user() -> None:
     with session() as conn:
         row = conn.execute("SELECT id FROM users WHERE username=?", (LOGIN_USER,)).fetchone()
-        if row:
-            return
-        conn.execute(
-            "INSERT INTO users(username,password,display_name) VALUES(?,?,?)",
-            (LOGIN_USER, LOGIN_PASS, "络筒一线"),
-        )
+        if not row:
+            conn.execute(
+                "INSERT INTO users(username,password,display_name,role) VALUES(?,?,?,?)",
+                (LOGIN_USER, LOGIN_PASS, "络筒一线", "operator"),
+            )
+        ro = conn.execute(
+            "SELECT id FROM users WHERE username=?", (READONLY_USER,)
+        ).fetchone()
+        if not ro:
+            conn.execute(
+                "INSERT INTO users(username,password,display_name,role) VALUES(?,?,?,?)",
+                (READONLY_USER, READONLY_PASS, "只读巡检", "readonly"),
+            )
+
+
+def _account(username: str) -> dict[str, Any] | None:
+    with session() as conn:
+        row = conn.execute(
+            "SELECT username,password,display_name,role FROM users WHERE username=?",
+            (username,),
+        ).fetchone()
+    return row_to_dict(row)
 
 
 def login(username: str, password: str, response: Response) -> dict[str, Any]:
-    if username != LOGIN_USER or password != LOGIN_PASS:
+    acct = _account(username)
+    if not acct or acct["password"] != password:
         raise HTTPException(status_code=401, detail="账号或口令不符")
     token = secrets.token_urlsafe(24)
-    _sessions[token] = {"username": username, "display_name": "络筒一线"}
+    user = {
+        "username": username,
+        "display_name": acct["display_name"],
+        "role": acct["role"],
+    }
+    _sessions[token] = user
     response.set_cookie(SESSION_COOKIE, token, httponly=True, samesite="lax")
-    return {"ok": True, "display_name": "络筒一线"}
+    return {"ok": True, "display_name": acct["display_name"], "role": acct["role"]}
 
 
 def logout(response: Response) -> dict[str, bool]:

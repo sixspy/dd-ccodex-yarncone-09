@@ -26,6 +26,11 @@ def get_slips(_user=Depends(require_user)):
     return {"items": outbound_svc.list_slips()}
 
 
+@router.get("/desk")
+def get_desk(_user=Depends(require_user)):
+    return outbound_svc.desk_snapshot()
+
+
 @router.post("/sign")
 def post_sign(body: SignBody, _user=Depends(require_user)):
     actor = _user.get("display_name", "操作员")

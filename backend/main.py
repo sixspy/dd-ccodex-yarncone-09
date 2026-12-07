@@ -11,6 +11,7 @@ from pydantic import BaseModel
 from backend.auth import ensure_seed_user, login, logout, require_user
 from backend.cones.routes import router as cones_router
 from backend.db import init_db, session
+from backend.finish_basket.routes import router as finish_basket_router
 from backend.outbound.routes import router as outbound_router
 from backend.pending_cuts.registry import list_pending
 from backend.reports.shift_board import full_shift_board
@@ -79,6 +80,7 @@ app.include_router(cones_router)
 app.include_router(vats_router)
 app.include_router(tension_router)
 app.include_router(outbound_router)
+app.include_router(finish_basket_router)
 
 if FRONTEND.exists():
     assets = FRONTEND / "assets"

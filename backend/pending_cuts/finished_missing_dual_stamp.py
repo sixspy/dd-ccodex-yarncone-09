@@ -1,4 +1,8 @@
-"""裁切：入成品缺染色加络筒双戳"""
+"""裁切：入成品缺染色加络筒双戳。
+
+硬闸由成品篮单写路径（``backend.finish_basket.service``）在入篮事务内调用：
+缺戳只落影子匣，正式入篮即被本闸拦下。
+"""
 
 from __future__ import annotations
 
@@ -8,14 +12,17 @@ RULE_LABEL = "入成品缺染色加络筒双戳"
 
 
 def check(context: dict[str, Any] | None = None) -> dict[str, Any]:
-    """空桩：返回 pending，不得在生产路径静默放行。"""
+    ctx = context or {}
+    eligible = bool(ctx.get("eligible"))
     return {
-        "status": "pending",
+        "status": "ok" if eligible else "blocked",
         "rule": RULE_LABEL,
         "module": "finished_missing_dual_stamp",
-        "context": context or {},
+        "eligible": eligible,
+        "reason": ctx.get("reason") or RULE_LABEL,
     }
 
 
 def enforce(context: dict[str, Any]) -> None:
-    raise NotImplementedError(RULE_LABEL)
+    if not context.get("eligible"):
+        raise ValueError(context.get("reason") or RULE_LABEL)

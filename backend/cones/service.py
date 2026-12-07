@@ -182,20 +182,16 @@ def attach_vat(lot_id: int, vat_code: str, actor: str) -> dict[str, Any]:
 
 
 def mark_finished_dual_stamp(lot_id: int, dye_ok: bool, cone_ok: bool, actor: str) -> dict[str, Any]:
-    stub = finished_missing_dual_stamp.check({"dye_ok": dye_ok, "cone_ok": cone_ok})
+    """兼容旧布尔入口：只作资格预演，绝不直接写正式成品行。
+
+    正式入篮只走 finish_basket.enter_finished_basket 的唯一写路径；
+    布尔标记没有戳证据（流程卡、色名、米数落稳），缺证据一律不入篮。
+    """
     if not (dye_ok and cone_ok):
         raise ValueError(finished_missing_dual_stamp.RULE_LABEL)
-    with session() as conn:
-        conn.execute("UPDATE yarn_lots SET status=? WHERE id=?", ("finished", lot_id))
-        append_timeline_event(
-            conn,
-            lot_id,
-            "finish",
-            "成品双戳齐全",
-            "染色戳与络筒戳均已确认",
-            actor,
-        )
-    return {"ok": True, "dual_stamp_stub": stub}
+    raise ValueError(
+        f"{finished_missing_dual_stamp.RULE_LABEL}：布尔声明不构成双戳，须走成品篮盖戳"
+    )
 
 
 def lot_summary_cards() -> list[dict[str, Any]]:

@@ -84,5 +84,33 @@
         }),
       });
     },
+    stampFinish(id, kind, cardNo, lotCode, extra) {
+      return request("/api/finish-basket/stamp", {
+        method: "POST",
+        body: JSON.stringify(
+          Object.assign(
+            {
+              lot_id: id,
+              stamp_kind: kind,
+              card_no: cardNo,
+              stamped_lot_code: lotCode,
+            },
+            extra || {}
+          )
+        ),
+      });
+    },
+    enterFinishBasket(id) {
+      return request("/api/finish-basket/intake", {
+        method: "POST",
+        body: JSON.stringify({ lot_id: id }),
+      });
+    },
+    getFinishBasket(id) {
+      return request("/api/finish-basket/" + id);
+    },
+    outboundDesk() {
+      return request("/api/outbound/desk");
+    },
   };
 })();

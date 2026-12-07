@@ -6,8 +6,8 @@
     methods: {
       async refresh() {
         try {
-          const [c, s] = await Promise.all([YarnApi.listCones(), YarnApi.listSlips()]);
-          this.lots = (c.items || []).filter((l) => l.status === "finished" || l.status === "dyed");
+          const [d, s] = await Promise.all([YarnApi.outboundDesk(), YarnApi.listSlips()]);
+          this.lots = (d.lots || []).filter((l) => l.handoffable);
           this.slips = s.items || [];
         } catch (e) {
           this.err = e.message;
@@ -38,7 +38,7 @@
         <div style="padding:16px;display:flex;gap:12px;flex-wrap:wrap">
           <select v-model="lotId" style="padding:8px;border-radius:8px;min-width:220px">
             <option :value="null">选择纱批</option>
-            <option v-for="l in lots" :key="l.id" :value="l.id">{{ l.lot_code }} · {{ l.color_name }}</option>
+            <option v-for="l in lots" :key="l.lot_id" :value="l.lot_id">{{ l.lot_code }} · {{ l.color_name }} · {{ l.basket_no }}</option>
           </select>
           <button class="btn btn-primary" @click="sign">盖出库签</button>
           <span class="err" v-if="err">{{ err }}</span>

@@ -33,6 +33,15 @@ def get_vat(vat_code: str) -> dict[str, Any] | None:
     return row_to_dict(row)
 
 
+def _finished_basket_exists(lot_id: int) -> bool:
+    with session() as conn:
+        row = conn.execute(
+            "SELECT 1 FROM finish_baskets WHERE lot_id=? AND status='official'",
+            (lot_id,),
+        ).fetchone()
+    return row is not None
+
+
 def start_dye_cycle(
     vat_code: str,
     lot_id: int,
@@ -46,6 +55,9 @@ def start_dye_cycle(
     lot = get_lot(lot_id)
     if not lot:
         raise ValueError("纱批不存在")
+    # 入篮后染缸页不得再开一段染程把成品拉回去改色而不销账。
+    if lot.get("status") == "finished" or _finished_basket_exists(lot_id):
+        raise ValueError("成品已入篮，染缸页不得再开染程改色而不销账")
     if not vat.get("valve_feedback_ok"):
         stub = valve_feedback_blocks_dye_timer.check({"vat_code": vat_code})
         raise ValueError(valve_feedback_blocks_dye_timer.RULE_LABEL)

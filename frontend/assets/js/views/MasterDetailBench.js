@@ -15,6 +15,9 @@
         selectedId: null,
         detail: null,
         timeline: [],
+        basket: null,
+        cardNo: "",
+        stampMsg: "",
         search: "",
         err: "",
         loading: false,
@@ -52,13 +55,58 @@
       },
       async selectLot(id) {
         this.selectedId = id;
+        this.stampMsg = "";
         try {
           const [d, t] = await Promise.all([YarnApi.getCone(id), YarnApi.getTimeline(id)]);
           this.detail = d;
           this.timeline = (t.events || []).slice().reverse();
+          this.refreshBasket(id);
         } catch (e) {
           this.err = e.message;
         }
+      },
+      async refreshBasket(id) {
+        this.basket = null;
+        try {
+          this.basket = await YarnApi.getFinishBasket(id);
+        } catch (e) {
+          // 404 = still no basket yet; not an error for the bench.
+          this.basket = null;
+        }
+      },
+      async stamp(kind) {
+        this.err = "";
+        this.stampMsg = "";
+        if (!this.cardNo) {
+          this.err = "请先填同一张流程卡号";
+          return;
+        }
+        try {
+          const extra = kind === "cone" ? { meters_settled: true } : { color_name: this.detail.lot.color_name };
+          const r = await YarnApi.stampFinish(this.selectedId, kind, this.cardNo, this.detail.lot.lot_code, extra);
+          this.stampMsg = r.official ? "双戳齐套已升正 " + r.basket_no : "已盖戳 " + kind;
+          this.refreshBasket(this.selectedId);
+        } catch (e) {
+          this.err = e.message;
+          this.refreshBasket(this.selectedId);
+        }
+      },
+      async enterBasket() {
+        this.err = "";
+        this.stampMsg = "";
+        try {
+          const r = await YarnApi.enterFinishBasket(this.selectedId);
+          this.stampMsg = "入成品篮 " + r.basket_no + (r.official ? "（正式）" : "（影子）");
+          this.refreshBasket(this.selectedId);
+        } catch (e) {
+          this.err = e.message;
+          this.refreshBasket(this.selectedId);
+        }
+      },
+      basketLabel(b) {
+        if (!b) return "尚未入篮";
+        if (b.status === "official") return "正式成品篮 " + b.basket_no;
+        return "影子成品匣 " + b.basket_no + "（缺戳，不得交接）";
       },
       moistureClass(pct) {
         return pct > 7.5 ? "badge badge-warn" : "badge";
@@ -97,8 +145,17 @@
                 <span class="k">染缸</span><span>{{ detail.lot.vat_code || '—' }}</span>
                 <span class="k">络筒闸门</span>
                 <span>{{ detail.winding_gate.allowed ? '可上络筒' : detail.winding_gate.reason }}</span>
+                <span class="k">成品篮</span>
+                <span>{{ basketLabel(basket) }}</span>
               </div>
               <p class="err" v-if="err">{{ err }}</p>
+              <div class="field" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                <input v-model="cardNo" placeholder="流程卡号（两戳须同卡）" style="padding:7px;border-radius:8px;border:1px solid var(--cream-200)" />
+                <button class="btn" style="background:var(--cream-200)" :disabled="!!basket" @click="stamp('dye')">盖染色戳</button>
+                <button class="btn" style="background:var(--cream-200)" :disabled="!!basket" @click="stamp('cone')">盖络筒戳</button>
+                <button class="btn btn-primary" :disabled="!!basket" @click="enterBasket">入成品篮</button>
+              </div>
+              <p style="color:var(--ok)" v-if="stampMsg">{{ stampMsg }}</p>
             </div>
             <div>
               <div class="panel-head" style="border-radius:8px 8px 0 0">垂直时间线</div>

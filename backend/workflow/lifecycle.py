@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from backend.cones.service import get_lot, list_lots, timeline_for_lot
+from backend.db import session
 from backend.domain.dye_metrology import (
     build_hotspot_blurb,
     format_meters_pair,
@@ -42,10 +43,22 @@ def can_advance(current: str, target: str) -> bool:
     return ti == ci + 1
 
 
+def _official_finished_stage(lot_id: int, lot: dict[str, Any]) -> str:
+    """成品阶段只认正式成品篮，影子成品匣不得把该批推进到已成品。"""
+    if lot["status"] != "finished":
+        return lot["status"]
+    with session() as conn:
+        row = conn.execute(
+            "SELECT status FROM finish_baskets WHERE lot_id=? AND status='official'",
+            (lot_id,),
+        ).fetchone()
+    return "finished" if row is not None else "wound"
+
+
 def lot_health_snapshot(lot_id: int) -> dict[str, Any]:
     lot = get_lot(lot_id)
     if not lot:
-        return {"ok": False}
+        return {"ok": False, "stage": None}
     timeline = timeline_for_lot(lot_id)
     tension = tension_stats(lot_id)
     vat = get_vat(lot["vat_code"]) if lot.get("vat_code") else None
@@ -69,8 +82,10 @@ def lot_health_snapshot(lot_id: int) -> dict[str, Any]:
         moisture_pct=float(lot["moisture_pct"]),
         sale_grade=str(lot.get("sale_grade", "mass")),
     )
+    stage = _official_finished_stage(lot_id, lot)
     return {
         "lot": lot,
+        "stage": stage,
         "timeline_count": len(timeline),
         "last_event": timeline[-1] if timeline else None,
         "tension": tension,

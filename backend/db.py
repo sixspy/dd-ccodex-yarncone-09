@@ -14,7 +14,8 @@ CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY,
     username TEXT UNIQUE NOT NULL,
     password TEXT NOT NULL,
-    display_name TEXT NOT NULL
+    display_name TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'operator'
 );
 
 CREATE TABLE IF NOT EXISTS yarn_lots (
@@ -74,13 +75,51 @@ CREATE TABLE IF NOT EXISTS outbound_slips (
     dye_stamp_ok INTEGER NOT NULL DEFAULT 0,
     cone_stamp_ok INTEGER NOT NULL DEFAULT 0,
     signed_at TEXT,
-    released INTEGER NOT NULL DEFAULT 0
+    released INTEGER NOT NULL DEFAULT 0,
+    basket_no TEXT
+);
+
+CREATE TABLE IF NOT EXISTS flow_card_stamps (
+    id INTEGER PRIMARY KEY,
+    lot_id INTEGER NOT NULL,
+    card_no TEXT NOT NULL,
+    stamp_kind TEXT NOT NULL,
+    stamped_lot_code TEXT NOT NULL,
+    color_name TEXT NOT NULL,
+    meters_settled INTEGER NOT NULL DEFAULT 0,
+    stamp_txn TEXT NOT NULL,
+    actor TEXT NOT NULL,
+    stamped_at TEXT NOT NULL,
+    UNIQUE (lot_id, card_no, stamp_kind),
+    FOREIGN KEY (lot_id) REFERENCES yarn_lots(id)
+);
+
+CREATE TABLE IF NOT EXISTS finish_baskets (
+    id INTEGER PRIMARY KEY,
+    basket_no TEXT UNIQUE NOT NULL,
+    lot_id INTEGER NOT NULL UNIQUE,
+    status TEXT NOT NULL,
+    card_no TEXT NOT NULL,
+    stamp_txn TEXT NOT NULL,
+    storage_location TEXT,
+    created_at TEXT NOT NULL,
+    promoted_at TEXT,
+    FOREIGN KEY (lot_id) REFERENCES yarn_lots(id)
+);
+
+CREATE TABLE IF NOT EXISTS finish_basket_receipts (
+    id INTEGER PRIMARY KEY,
+    receipt TEXT UNIQUE NOT NULL,
+    basket_no TEXT NOT NULL,
+    lot_id INTEGER NOT NULL,
+    holder TEXT NOT NULL,
+    issued_at TEXT NOT NULL
 );
 '''
 
 
 def _connect(path: Path | None = None) -> sqlite3.Connection:
-    conn = sqlite3.connect(path or db_path(), check_same_thread=False)
+    conn = sqlite3.connect(path or db_path(), check_same_thread=False, timeout=30)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys=ON")
     return conn

@@ -12,7 +12,7 @@
 | valve_feedback_blocks_dye_timer | 染缸阀反馈断禁开染程计时 |
 | dual_creel_route_contention | 同筒架双路抢挂筒 |
 | sample_yarn_marked_mass_sale | 试样纱被库页标成量产可售 |
-| finished_missing_dual_stamp | 入成品缺染色加络筒双戳 |
+| finished_missing_dual_stamp | 入成品缺染色加络筒双戳（已由 `backend/finish_basket/` 单写路径硬闸，余项仍为空桩） |
 | wrong_dye_rollback_or_shadow | 错染须整缸回退或影子扣留择一 |
 | outbound_twist_prefill_before_print | 出库签未印前捻度栏禁预填 |
 | lot_cross_vat_wrong_hang | 纱批号跨缸错挂致错源 |
